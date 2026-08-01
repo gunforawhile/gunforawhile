@@ -1,4 +1,4 @@
-# 💫 About Me:
+# 💫 About Me: 
 🎓 Final-year Computer Science student <br>💻 Skilled in Python, C++, JavaScript, HTML, CSS, SQL (MySQL)<br>📊 Interested in opportunities in Data Analytics, Software Development, and Artificial Intelligence.<br>🌱 Always eager to learn, take on new challenges, and contribute to meaningful technology solutions.<br>
 
 
