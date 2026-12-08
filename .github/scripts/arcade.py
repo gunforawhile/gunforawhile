@@ -1,0 +1,180 @@
+"""Draws the animated profile cards. Run by .github/workflows/arcade.yml."""
+import base64, json, math, os, urllib.request
+from datetime import datetime, timezone
+from xml.sax.saxutils import escape
+
+USER = os.environ.get("GH_USER", "gunforawhile")
+TAGLINE = "Final-year CS student, interested in Software Engineering."
+W = 840
+LEVEL = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
+GREEN = ["#1b2030", "#0e4429", "#006d32", "#26a641", "#39d353"]
+BLUE = ["#1b2030", "#1d3557", "#2b5b8a", "#3f83c4", "#67b0ff"]
+QUERY = """query($u:String!){user(login:$u){name bio avatarUrl(size:160)
+ repositories(first:50,ownerAffiliations:OWNER,privacy:PUBLIC,isFork:false,orderBy:{field:PUSHED_AT,direction:DESC}){
+  nodes{name description stargazerCount pushedAt languages(first:8,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
+ contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{weekday contributionLevel}}}}}}"""
+
+
+def fetch():
+    req = urllib.request.Request(
+        "https://api.github.com/graphql",
+        json.dumps({"query": QUERY, "variables": {"u": USER}}).encode(),
+        {"Authorization": "bearer " + os.environ["GITHUB_TOKEN"]})
+    reply = json.load(urllib.request.urlopen(req))
+    if reply.get("errors"):
+        raise SystemExit(reply["errors"])
+    user = reply["data"]["user"]
+    with urllib.request.urlopen(user["avatarUrl"]) as r:
+        kind = r.headers.get_content_type()
+        user["avatar"] = f"data:{kind};base64," + base64.b64encode(r.read()).decode()
+    return user
+
+
+def short(s, n):
+    return s if len(s) <= n else s[: n - 1].rstrip() + "…"
+
+
+def text(x, y, s, size=13, fill="#8b95a9", extra=""):
+    return f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" {extra}>{escape(s)}</text>'
+
+
+def card(h, body):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" viewBox="0 0 {W} {h}" '
+            'font-family="Segoe UI,Helvetica,Arial,sans-serif">'
+            '<defs><radialGradient id="g"><stop offset="0" stop-color="#3b6fd6" stop-opacity=".45"/>'
+            '<stop offset="1" stop-color="#3b6fd6" stop-opacity="0"/></radialGradient>'
+            f'<clipPath id="c"><rect width="{W}" height="{h}" rx="18"/></clipPath></defs>'
+            f'<g clip-path="url(#c)"><rect width="{W}" height="{h}" fill="#0d1117"/>'
+            f'<ellipse cx="170" cy="0" rx="260" ry="120" fill="url(#g)"/>{body}</g>'
+            f'<rect x=".5" y=".5" width="{W-1}" height="{h-1}" rx="18" fill="none" stroke="#2f4a75"/></svg>')
+
+
+def languages(repos):
+    total = {}
+    for r in repos:
+        for e in r["languages"]["edges"]:
+            total[e["node"]["name"]] = total.get(e["node"]["name"], 0) + e["size"]
+    return sorted(total, key=total.get, reverse=True)[:4]
+
+
+def header(u, repos):
+    b = ('<clipPath id="a"><circle cx="90" cy="95" r="48"/></clipPath>'
+         f'<image href="{u["avatar"]}" x="42" y="47" width="96" height="96" clip-path="url(#a)"/>'
+         '<circle cx="90" cy="95" r="49" fill="none" stroke="#58a6ff" stroke-width="2">'
+         '<animate attributeName="stroke-opacity" values="1;.3;1" dur="3s" repeatCount="indefinite"/></circle>')
+    b += text(164, 66, "@" + USER, 13, "#8b95a9", 'font-weight="700"')
+    b += text(164, 104, u["name"] or "Ainaa", 32, "#e6edf3", 'font-weight="800"')
+    b += text(164, 130, short(u["bio"] or TAGLINE, 70), 14)
+    x = 44
+    for name in languages(repos):
+        width = len(name) * 8 + 36
+        b += f'<rect x="{x}" y="162" width="{width}" height="28" rx="14" fill="#111a2b" stroke="#35588f"/>'
+        b += text(x + width / 2, 181, name, 13, "#e6edf3", 'text-anchor="middle" font-weight="600"')
+        x += width + 12
+    b += text(750, 100, str(sum(r["stargazerCount"] for r in repos)), 30, "#58a6ff", 'text-anchor="middle" font-weight="800"')
+    b += text(750, 122, "TOTAL STARS", 11, "#8b95a9", 'text-anchor="middle" letter-spacing="2"')
+    return card(216, b)
+
+
+def grid(weeks, top, colours):
+    left = (W - len(weeks) * 14) / 2
+    cells = []
+    for i, w in enumerate(weeks):
+        for d in w["contributionDays"]:
+            cells.append((left + i * 14, top + d["weekday"] * 14, LEVEL[d["contributionLevel"]]))
+    return cells, "".join(
+        f'<rect x="{x}" y="{y}" width="11" height="11" rx="2.5" fill="{colours[l]}"/>' for x, y, l in cells)
+
+
+def jet(weeks):
+    cells, b = grid(weeks, 24, GREEN)
+    period, lo, hi, jy = 12.0, 70, W - 70, 196
+    # one shot every half second, aimed at the lowest active day above the jet
+    for n in range(24):
+        t = n * 0.5 + 0.1
+        x = lo + (hi - lo) * (1 - abs(2 * t / period - 1))
+        near = [c for c in cells if c[2] and abs(c[0] + 5.5 - x) <= 9]
+        hit = max(near, key=lambda c: c[1]) if near else None
+        end = hit[1] + 5.5 if hit else 6
+        a, z = t / period, min((t + 0.4) / period, 0.999)
+        times = f'keyTimes="0;{a:.4f};{z:.4f};1" dur="{period}s" repeatCount="indefinite"'
+        b += (f'<circle cx="{x:.1f}" cy="{jy-20}" r="3" fill="#9dffb0" opacity="0">'
+              f'<animate attributeName="cy" values="{jy-20};{jy-20};{end};{end}" {times}/>'
+              f'<animate attributeName="opacity" values="0;1;0;0" calcMode="discrete" {times}/></circle>')
+        if hit:
+            b += (f'<circle cx="{hit[0]+5.5}" cy="{hit[1]+5.5}" r="4" fill="none" stroke="#9dffb0" stroke-width="2" opacity="0">'
+                  f'<animate attributeName="r" values="4;4;13;13" keyTimes="0;{z:.4f};{min(z+.04,1):.4f};1" dur="{period}s" repeatCount="indefinite"/>'
+                  f'<animate attributeName="opacity" values="0;1;0;0" calcMode="discrete" keyTimes="0;{z:.4f};{min(z+.04,1):.4f};1" dur="{period}s" repeatCount="indefinite"/></circle>')
+    b += (f'<g><animateTransform attributeName="transform" type="translate" values="{lo} {jy};{hi} {jy};{lo} {jy}" dur="{period}s" repeatCount="indefinite"/>'
+          '<path d="M-5 14 L0 30 L5 14Z" fill="#ff9d45"><animate attributeName="opacity" values="1;.3;1" dur=".25s" repeatCount="indefinite"/></path>'
+          '<path d="M0 -20 L7 -2 L22 12 L22 17 L6 12 L5 16 L-5 16 L-6 12 L-22 17 L-22 12 L-7 -2Z" fill="#58a6ff"/>'
+          '<circle cy="-3" r="3.5" fill="#e6f3ff"/></g>')
+    return card(240, b)
+
+
+def projects(repos):
+    shown = [r for r in repos if r["name"].lower() != USER.lower()][:4]
+    h = 76 + 150 * max(1, math.ceil(len(shown) / 2))
+    b = text(28, 36, "PROJECTS.LIST", 13, "#58a6ff", 'letter-spacing="2" font-weight="700"')
+    b += text(W - 28, 36, f"{len(shown)} projects", 12, "#8b95a9", 'text-anchor="end"')
+    b += f'<path d="M28 50H{W-28}" stroke="#2f4a75"/>'
+    for i, r in enumerate(shown):
+        x, y = 28 + (i % 2) * 398, 66 + (i // 2) * 150
+        edges = r["languages"]["edges"]
+        total = sum(e["size"] for e in edges)
+        b += f'<rect x="{x}" y="{y}" width="386" height="136" rx="12" fill="#111826" stroke="#2f4a75"/>'
+        b += text(x + 18, y + 32, short(r["name"], 26), 16, "#e6edf3", 'font-weight="700"')
+        words, lines = (r["description"] or "No description yet").split(), [""]
+        for w in words:
+            if lines[-1] and len(lines[-1] + w) > 36:
+                lines.append("")
+            lines[-1] += w + " "
+        if len(lines) > 2:
+            lines = [lines[0], lines[1].strip() + "…"]
+        for k, line in enumerate(lines):
+            b += text(x + 18, y + 56 + k * 18, short(line.strip(), 40), 12)
+        pushed = datetime.fromisoformat(r["pushedAt"].replace("Z", "+00:00"))
+        b += text(x + 18, y + 116, f'★ {r["stargazerCount"]}   updated {pushed:%d %b %Y}', 12)
+        cx, cy, done = x + 330, y + 68, 0
+        b += f'<circle cx="{cx}" cy="{cy}" r="28" fill="none" stroke="#1b2030" stroke-width="7"/>'
+        for e in edges:
+            part = e["size"] / total * 100
+            b += (f'<circle cx="{cx}" cy="{cy}" r="28" fill="none" stroke="{e["node"]["color"] or "#888"}" stroke-width="7" pathLength="100" '
+                  f'stroke-dasharray="{part:.2f} {100-part:.2f}" stroke-dashoffset="{-done:.2f}" transform="rotate(-90 {cx} {cy})"/>')
+            done += part
+        if edges:
+            b += text(cx, cy + 4, f'{edges[0]["size"]/total:.0%}', 12, "#e6edf3", 'text-anchor="middle" font-weight="700"')
+    return card(h, b)
+
+
+def snake(weeks, total):
+    _, cells = grid(weeks, 90, BLUE)
+    b = text(48, 42, "CONTRIBUTION TRAIL", 12, "#58a6ff", 'letter-spacing="3" font-weight="700"')
+    b += text(48, 68, f"{total:,} contributions in the last year", 20, "#e6edf3", 'font-weight="800"') + cells
+    # a closed wavy loop: out along one wave, back along its mirror image
+    xs = [52 + i * 8 for i in range(93)]
+    out = [(x, 132 + 36 * math.sin((x - 52) / 736 * 6 * math.pi)) for x in xs]
+    back = [(x, 132 - 36 * math.sin((x - 52) / 736 * 6 * math.pi)) for x in reversed(xs)]
+    path = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in out + back) + "Z"
+    period, parts = 16, 34
+    for i in range(parts - 1, -1, -1):
+        move = f'<animateMotion path="{path}" dur="{period}s" begin="{-period + i * 0.06:.2f}s" repeatCount="indefinite" rotate="auto"/>'
+        if i:
+            b += f'<circle r="{7 - 4 * i / parts:.2f}" fill="{"#8fd0ff" if i % 2 else "#58a6ff"}" opacity="{1 - .5 * i / parts:.2f}">{move}</circle>'
+        else:
+            b += f'<g>{move}<circle r="8.5" fill="#e6f3ff"/><circle cx="3" cy="-3" r="1.6" fill="#0d1117"/><circle cx="3" cy="3" r="1.6" fill="#0d1117"/></g>'
+    return card(210, b)
+
+
+def build(user, folder="dist"):
+    repos = user["repositories"]["nodes"]
+    cal = user["contributionsCollection"]["contributionCalendar"]
+    os.makedirs(folder, exist_ok=True)
+    for name, svg in {"profile": header(user, repos), "jet": jet(cal["weeks"]), "projects": projects(repos),
+                      "snake": snake(cal["weeks"], cal["totalContributions"])}.items():
+        with open(f"{folder}/{name}.svg", "w", encoding="utf-8") as f:
+            f.write(svg)
+
+
+if __name__ == "__main__":
+    build(fetch())
