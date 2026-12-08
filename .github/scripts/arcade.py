@@ -6,6 +6,8 @@ from xml.sax.saxutils import escape
 USER = os.environ.get("GH_USER", "gunforawhile")
 TAGLINE = "Final-year CS student, interested in Software Engineering."
 W = 840
+# Box colours: change these three to recolour every box
+BLUE_GLOW, PURPLE_GLOW, GREEN_GLOW = "#4f8cff", "#a371f7", "#7ee787"
 LEVEL = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
 GREEN = ["#1b2030", "#0e4429", "#006d32", "#26a641", "#39d353"]
 BLUE = ["#1b2030", "#1d3557", "#2b5b8a", "#3f83c4", "#67b0ff"]
@@ -65,14 +67,21 @@ def text(x, y, s, size=13, fill="#8b95a9", extra=""):
 
 
 def card(h, body):
+    glows = "".join(
+        f'<radialGradient id="g{i}"><stop offset="0" stop-color="{c}" stop-opacity=".45"/>'
+        f'<stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>'
+        for i, c in enumerate((BLUE_GLOW, PURPLE_GLOW, GREEN_GLOW)))
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{h}" viewBox="0 0 {W} {h}" '
             'font-family="Segoe UI,Helvetica,Arial,sans-serif">'
-            '<defs><radialGradient id="g"><stop offset="0" stop-color="#3b6fd6" stop-opacity=".45"/>'
-            '<stop offset="1" stop-color="#3b6fd6" stop-opacity="0"/></radialGradient>'
+            f'<defs>{glows}<linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="{W}" y2="0">'
+            f'<stop offset="0" stop-color="{BLUE_GLOW}"/><stop offset=".5" stop-color="{PURPLE_GLOW}"/>'
+            f'<stop offset="1" stop-color="{GREEN_GLOW}"/></linearGradient>'
             f'<clipPath id="c"><rect width="{W}" height="{h}" rx="18"/></clipPath></defs>'
             f'<g clip-path="url(#c)"><rect width="{W}" height="{h}" fill="#0d1117"/>'
-            f'<ellipse cx="170" cy="0" rx="260" ry="120" fill="url(#g)"/>{body}</g>'
-            f'<rect x=".5" y=".5" width="{W-1}" height="{h-1}" rx="18" fill="none" stroke="#2f4a75"/></svg>')
+            f'<ellipse cx="130" cy="0" rx="300" ry="150" fill="url(#g0)"/>'
+            f'<ellipse cx="470" cy="{h}" rx="320" ry="150" fill="url(#g1)"/>'
+            f'<ellipse cx="{W-60}" cy="20" rx="260" ry="150" fill="url(#g2)"/>{body}</g>'
+            f'<rect x="1" y="1" width="{W-2}" height="{h-2}" rx="18" fill="none" stroke="url(#edge)" stroke-width="1.5"/></svg>')
 
 
 def languages(repos):
@@ -91,12 +100,12 @@ def header(u, repos):
     b += text(164, 66, "@" + USER, 13, "#8b95a9", 'font-weight="700"')
     b += text(164, 104, u["name"] or "Ainaa", 32, "#e6edf3", 'font-weight="800"')
     b += text(164, 130, short(u["bio"] or TAGLINE, 70), 14)
-    x = 44
+    x, colour = 44, 0
     for name in ["Python", "Java", "SQL", "HTML", "TypeScript"]:
         width = len(name) * 8 + 36
-        b += f'<rect x="{x}" y="162" width="{width}" height="28" rx="14" fill="#111a2b" stroke="#35588f"/>'
+        b += f'<rect x="{x}" y="162" width="{width}" height="28" rx="14" fill="#111a2b" stroke="{(BLUE_GLOW, PURPLE_GLOW, GREEN_GLOW)[colour % 3]}"/>'
         b += text(x + width / 2, 181, name, 13, "#e6edf3", 'text-anchor="middle" font-weight="600"')
-        x += width + 12
+        x, colour = x + width + 12, colour + 1
     b += text(750, 100, str(sum(r["stargazerCount"] for r in repos)), 30, "#58a6ff", 'text-anchor="middle" font-weight="800"')
     b += text(750, 122, "TOTAL STARS", 11, "#8b95a9", 'text-anchor="middle" letter-spacing="2"')
     return card(216, b)
@@ -135,7 +144,9 @@ def jet(weeks):
           '<path d="M-5 14 L0 30 L5 14Z" fill="#ff9d45"><animate attributeName="opacity" values="1;.3;1" dur=".25s" repeatCount="indefinite"/></path>'
           '<path d="M0 -20 L7 -2 L22 12 L22 17 L6 12 L5 16 L-5 16 L-6 12 L-22 17 L-22 12 L-7 -2Z" fill="#58a6ff"/>'
           '<circle cy="-3" r="3.5" fill="#e6f3ff"/></g>')
-    return card(240, b)
+    # no box here; empty days are see-through so it suits light and dark themes
+    b = b.replace(f'fill="{GREEN[0]}"', 'fill="#8b95a9" fill-opacity=".18"')
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="240" viewBox="0 0 {W} 240">{b}</svg>'
 
 
 def projects(repos):
@@ -143,12 +154,12 @@ def projects(repos):
     h = 76 + 150 * max(1, math.ceil(len(shown) / 2))
     b = text(28, 36, "PROJECTS.LIST", 13, "#58a6ff", 'letter-spacing="2" font-weight="700"')
     b += text(W - 28, 36, f"{len(shown)} projects", 12, "#8b95a9", 'text-anchor="end"')
-    b += f'<path d="M28 50H{W-28}" stroke="#2f4a75"/>'
+    b += f'<rect x="28" y="50" width="{W-56}" height="1" fill="url(#edge)"/>'
     for i, r in enumerate(shown):
         x, y = 28 + (i % 2) * 398, 66 + (i // 2) * 150
         edges = r["languages"]["edges"]
         total = sum(e["size"] for e in edges)
-        b += f'<rect x="{x}" y="{y}" width="386" height="136" rx="12" fill="#111826" stroke="#2f4a75"/>'
+        b += f'<rect x="{x}" y="{y}" width="386" height="136" rx="12" fill="#111826" fill-opacity=".75" stroke="url(#edge)"/>'
         b += text(x + 18, y + 32, short(r["name"], 26), 16, "#e6edf3", 'font-weight="700"')
         words, lines = (r["description"] or "No description yet").split(), [""]
         for w in words:
@@ -253,7 +264,7 @@ def badge(name, url):
 def title(label, note):
     return (text(28, 36, label, 13, "#58a6ff", 'letter-spacing="2" font-weight="700"')
             + text(W - 28, 36, note, 12, "#8b95a9", 'text-anchor="end"')
-            + f'<path d="M28 50H{W-28}" stroke="#2f4a75"/>')
+            + f'<rect x="28" y="50" width="{W-56}" height="1" fill="url(#edge)"/>')
 
 
 def technical():
@@ -267,7 +278,7 @@ def technical():
             part, y = rows([badge(*i) for i in badges], y, 28)
             inner += part
         h = y - top + 8
-        b += f'<rect x="28" y="{top}" width="{W-56}" height="{h}" rx="12" fill="#111826" stroke="#2f4a75"/>'
+        b += f'<rect x="28" y="{top}" width="{W-56}" height="{h}" rx="12" fill="#111826" fill-opacity=".75" stroke="url(#edge)"/>'
         b += text(46, top + 30, name, 16, "#e6edf3", 'font-weight="700"') + inner
         top += h + 12
     return card(top + 16, b)
@@ -276,7 +287,7 @@ def technical():
 def connect():
     """Two halves of one box, so that each logo can have its own link."""
     whole = title("CONNECT.WITH.ME", "say hello")
-    whole += '<rect x="28" y="66" width="784" height="96" rx="12" fill="#111826" stroke="#2f4a75"/>'
+    whole += '<rect x="28" y="66" width="784" height="96" rx="12" fill="#111826" fill-opacity=".75" stroke="url(#edge)"/>'
     for (name, url), cx in zip(CONNECT, (370, 470)):
         found = embed(url)
         whole += (f'<image href="{found[0]}" x="{cx-22}" y="84" width="44" height="44"/>' if found else "")
