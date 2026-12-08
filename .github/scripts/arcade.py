@@ -1,5 +1,5 @@
 """Draws the animated profile cards. Run by .github/workflows/arcade.yml."""
-import base64, json, math, os, urllib.request
+import base64, json, math, os, re, urllib.request
 from datetime import datetime, timezone
 from xml.sax.saxutils import escape
 
@@ -13,6 +13,32 @@ QUERY = """query($u:String!){user(login:$u){name bio avatarUrl(size:160)
  repositories(first:50,ownerAffiliations:OWNER,privacy:PUBLIC,isFork:false,orderBy:{field:PUSHED_AT,direction:DESC}){
   nodes{name description stargazerCount pushedAt languages(first:8,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
  contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{weekday contributionLevel}}}}}}"""
+
+# Edit these lists to change the Technical Stack box: (name, image link)
+STACK = [
+    ('Programming Languages',
+     [('Python', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/python/python-original.svg'), ('Java', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/java/java-original.svg'), ('C++', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/cplusplus/cplusplus-original.svg'), ('JavaScript', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/javascript/javascript-original.svg'), ('Bash', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/bash/bash-original.svg')],
+     [('SQL', 'https://img.shields.io/badge/SQL-336791?style=for-the-badge')]),
+    ('Frontend',
+     [('Next.js', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/nextjs/nextjs-original.svg'), ('HTML5', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/html5/html5-original.svg'), ('CSS3', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/css3/css3-original.svg')],
+     []),
+    ('Backend',
+     [('FastAPI', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/fastapi/fastapi-original.svg'), ('Swagger UI', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/swagger/swagger-original.svg')],
+     [('REST API', 'https://img.shields.io/badge/REST_API-005571?style=for-the-badge'), ('OpenAPI', 'https://img.shields.io/badge/OpenAPI-6BA539?style=for-the-badge&logo=openapiinitiative&logoColor=white'), ('Server-Sent Events', 'https://img.shields.io/badge/Server--Sent_Events-555555?style=for-the-badge')]),
+    ('Database',
+     [('MySQL', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/mysql/mysql-original.svg'), ('PostgreSQL', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/postgresql/postgresql-original.svg'), ('MariaDB', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/mariadb/mariadb-original.svg'), ('MongoDB', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/mongodb/mongodb-original.svg')],
+     [('Galera Cluster', 'https://img.shields.io/badge/Galera_Cluster-003545?style=for-the-badge'), ('Multi-Master Replication', 'https://img.shields.io/badge/Multi--Master_Replication-4479A1?style=for-the-badge')]),
+    ('DevOps & Cloud',
+     [('Google Cloud', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/googlecloud/googlecloud-original.svg'), ('Linux', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/linux/linux-original.svg'), ('Ubuntu', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/ubuntu/ubuntu-original.svg'), ('Debian', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/debian/debian-original.svg')],
+     [('Proxmox VE', 'https://img.shields.io/badge/Proxmox_VE-E57000?style=for-the-badge&logo=proxmox&logoColor=white'), ('Oracle VirtualBox', 'https://img.shields.io/badge/VirtualBox-183A61?style=for-the-badge&logo=virtualbox&logoColor=white'), ('Virtual Machines', 'https://img.shields.io/badge/Virtual_Machines-555555?style=for-the-badge')]),
+    ('Tools',
+     [('Git', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/git/git-original.svg'), ('VS Code', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/vscode/vscode-original.svg'), ('Jupyter Notebook', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/jupyter/jupyter-original.svg'), ('npm', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/npm/npm-original-wordmark.svg')],
+     [('GitHub', 'https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white'), ('Google Colab', 'https://img.shields.io/badge/Google_Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white'), ('Alembic', 'https://img.shields.io/badge/Alembic-6BA81E?style=for-the-badge')]),
+]
+CONNECT = [
+    ('LinkedIn', 'https://raw.githubusercontent.com/gauravghongde/social-icons/9d939e1c5b7ea4a24ac39c3e4631970c0aa1b920/SVG/Color/LinkedIN.svg'),
+    ('Gmail', 'https://raw.githubusercontent.com/gauravghongde/social-icons/9d939e1c5b7ea4a24ac39c3e4631970c0aa1b920/SVG/Color/Gmail.svg'),
+]
 
 
 def fetch():
@@ -166,11 +192,106 @@ def snake(weeks, total):
     return card(210, b)
 
 
+def embed(url):
+    """Pictures must be stored inside the SVG, or GitHub will not show them."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "profile-readme"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            raw = r.read()
+    except OSError as error:
+        print("Could not load", url, error)
+        return None
+    width = re.search(rb'<svg[^>]*?\swidth="([\d.]+)"', raw)
+    return "data:image/svg+xml;base64," + base64.b64encode(raw).decode(), float(width.group(1)) if width else 0
+
+
+def pill(x, y, width, name):
+    return (f'<rect x="{x}" y="{y}" width="{width}" height="28" rx="5" fill="#1d2a44" stroke="#35588f"/>'
+            + text(x + width / 2, y + 19, name, 12, "#e6edf3", 'text-anchor="middle" font-weight="700"'))
+
+
+def rows(items, y, height, gap=10, limit=748):
+    """Centres (width, draw) items, wrapping onto new lines when needed."""
+    lines = [[]]
+    for item in items:
+        if lines[-1] and sum(w + gap for w, _ in lines[-1]) + item[0] > limit:
+            lines.append([])
+        lines[-1].append(item)
+    out = ""
+    for line in lines:
+        x = (W - sum(w for w, _ in line) - gap * (len(line) - 1)) / 2
+        for width, draw in line:
+            out += draw(round(x, 1), y)
+            x += width + gap
+        y += height + gap
+    return out, y
+
+
+def icon(name, url):
+    found = embed(url)
+    if not found:
+        width = len(name) * 8 + 28
+        return width, lambda x, y: pill(x, y + 10, width, name)
+
+    def draw(x, y):
+        dark = name in ("Next.js", "Bash", "MySQL", "MariaDB")  # light disc so dark logos show
+        back = f'<circle cx="{x+24}" cy="{y+24}" r="26" fill="#e6edf3"/>' if dark else ""
+        size = 38 if dark and name != "Next.js" else 48
+        edge = (48 - size) / 2
+        return back + f'<image href="{found[0]}" x="{x+edge}" y="{y+edge}" width="{size}" height="{size}"><title>{escape(name)}</title></image>'
+    return 48, draw
+
+
+def badge(name, url):
+    found = embed(url)
+    if not found or not found[1]:
+        width = len(name) * 8 + 28
+        return width, lambda x, y: pill(x, y, width, name)
+    return found[1], lambda x, y: f'<image href="{found[0]}" x="{x}" y="{y}" width="{found[1]}" height="28"/>'
+
+
+def title(label, note):
+    return (text(28, 36, label, 13, "#58a6ff", 'letter-spacing="2" font-weight="700"')
+            + text(W - 28, 36, note, 12, "#8b95a9", 'text-anchor="end"')
+            + f'<path d="M28 50H{W-28}" stroke="#2f4a75"/>')
+
+
+def technical():
+    b, top = title("TECHNICAL.STACK", f"{len(STACK)} sections"), 66
+    for name, icons, badges in STACK:
+        inner, y = "", top + 48
+        if icons:
+            part, y = rows([icon(*i) for i in icons], y, 48)
+            inner += part
+        if badges:
+            part, y = rows([badge(*i) for i in badges], y, 28)
+            inner += part
+        h = y - top + 8
+        b += f'<rect x="28" y="{top}" width="{W-56}" height="{h}" rx="12" fill="#111826" stroke="#2f4a75"/>'
+        b += text(46, top + 30, name, 16, "#e6edf3", 'font-weight="700"') + inner
+        top += h + 12
+    return card(top + 16, b)
+
+
+def connect():
+    """Two halves of one box, so that each logo can have its own link."""
+    whole = title("CONNECT.WITH.ME", "say hello")
+    whole += '<rect x="28" y="66" width="784" height="96" rx="12" fill="#111826" stroke="#2f4a75"/>'
+    for (name, url), cx in zip(CONNECT, (370, 470)):
+        found = embed(url)
+        whole += (f'<image href="{found[0]}" x="{cx-22}" y="84" width="44" height="44"/>' if found else "")
+        whole += text(cx, 148, name, 12, "#8b95a9", 'text-anchor="middle"')
+    svg = card(184, whole)
+    full = f'width="{W}" height="184" viewBox="0 0 {W} 184"'
+    return [svg.replace(full, f'width="{W//2}" height="184" viewBox="{x} 0 {W//2} 184"', 1) for x in (0, W // 2)]
+
+
 def build(user, folder="dist"):
     repos = user["repositories"]["nodes"]
     cal = user["contributionsCollection"]["contributionCalendar"]
     os.makedirs(folder, exist_ok=True)
     for name, svg in {"profile": header(user, repos), "jet": jet(cal["weeks"]), "projects": projects(repos),
+                      "stack": technical(), **dict(zip(("connect-left", "connect-right"), connect())),
                       "snake": snake(cal["weeks"], cal["totalContributions"])}.items():
         with open(f"{folder}/{name}.svg", "w", encoding="utf-8") as f:
             f.write(svg)
