@@ -92,7 +92,7 @@ def header(u, repos):
     b += text(164, 104, u["name"] or "Ainaa", 32, "#e6edf3", 'font-weight="800"')
     b += text(164, 130, short(u["bio"] or TAGLINE, 70), 14)
     x = 44
-    for name in languages(repos):
+    for name in ["Python", "Java", "SQL", "HTML", "Typescript"]:
         width = len(name) * 8 + 36
         b += f'<rect x="{x}" y="162" width="{width}" height="28" rx="14" fill="#111a2b" stroke="#35588f"/>'
         b += text(x + width / 2, 181, name, 13, "#e6edf3", 'text-anchor="middle" font-weight="600"')
