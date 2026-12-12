@@ -188,18 +188,28 @@ def snake(weeks, total):
     _, cells = grid(weeks, 90, BLUE)
     b = text(48, 42, "CONTRIBUTION TRAIL", 12, "#58a6ff", 'letter-spacing="3" font-weight="700"')
     b += text(48, 68, f"{total:,} contributions in the last year", 20, "#e6edf3", 'font-weight="800"') + cells
-    # a closed wavy loop: out along one wave, back along its mirror image
-    xs = [52 + i * 8 for i in range(93)]
-    out = [(x, 132 + 36 * math.sin((x - 52) / 736 * 6 * math.pi)) for x in xs]
-    back = [(x, 132 - 36 * math.sin((x - 52) / 736 * 6 * math.pi)) for x in reversed(xs)]
-    path = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in out + back) + "Z"
-    period, parts = 16, 34
+    # the snake goes down one column, up the next, and so on through every column
+    left = (W - len(weeks) * 14) / 2 + 5.5
+    top, bottom = 95.5, 95.5 + 6 * 14
+    path = f"M{left:.1f} 84"
+    for i in range(len(weeks)):
+        x = left + i * 14
+        path += f" L{x:.1f} {bottom if i % 2 == 0 else top}"
+        if i < len(weeks) - 1:  # a half circle round the end of each column
+            path += f" A7 7 0 0 {0 if i % 2 == 0 else 1} {x + 14:.1f} {bottom if i % 2 == 0 else top}"
+    # then back along the bottom edge to the start
+    last = left + (len(weeks) - 1) * 14
+    path += f" L{last:.1f} 198 L{left - 18:.1f} 198 L{left - 18:.1f} 84 Z"
+    length = len(weeks) * 84 + (len(weeks) - 1) * 22 + (last - left) + 120
+    speed = 300  # pixels per second: raise it for a faster snake
+    period, parts = length / speed, 40
+    gap = 6 / speed  # the body circles sit 6 pixels apart
     for i in range(parts - 1, -1, -1):
-        move = f'<animateMotion path="{path}" dur="{period}s" begin="{-period + i * 0.06:.2f}s" repeatCount="indefinite" rotate="auto"/>'
+        move = f'<animateMotion path="{path}" dur="{period:.1f}s" begin="{-period + i * gap:.3f}s" repeatCount="indefinite" rotate="auto"/>'
         if i:
-            b += f'<circle r="{7 - 4 * i / parts:.2f}" fill="{"#8fd0ff" if i % 2 else "#58a6ff"}" opacity="{1 - .5 * i / parts:.2f}">{move}</circle>'
+            b += f'<circle r="{6.5 - 3.5 * i / parts:.2f}" fill="{"#8fd0ff" if i % 6 < 3 else "#58a6ff"}" opacity="{1 - .45 * i / parts:.2f}">{move}</circle>'
         else:
-            b += f'<g>{move}<circle r="8.5" fill="#e6f3ff"/><circle cx="3" cy="-3" r="1.6" fill="#0d1117"/><circle cx="3" cy="3" r="1.6" fill="#0d1117"/></g>'
+            b += f'<g>{move}<circle r="8" fill="#e6f3ff"/><circle cx="3" cy="-3" r="1.6" fill="#0d1117"/><circle cx="3" cy="3" r="1.6" fill="#0d1117"/></g>'
     return card(210, b)
 
 
