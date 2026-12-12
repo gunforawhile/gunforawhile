@@ -11,7 +11,7 @@
 </p>
  
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gunforawhile/gunforawhile/output/snake.svg" alt="A snake flowing over my contribution trail" width="100%" />
+  <img src="https://raw.githubusercontent.com/gunforawhile/gunforawhile/output/snake.svg?v=2" alt="A snake flowing over my contribution trail" width="100%" />
 </p>
  
 <p align="center">
