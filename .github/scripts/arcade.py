@@ -6,7 +6,7 @@ from xml.sax.saxutils import escape
 USER = os.environ.get("GH_USER", "gunforawhile")
 TAGLINE = "Final-year CS student, interested in Software Engineering."
 W = 840
-# Box colours: change these three to recolour every box
+
 BLUE_GLOW, PURPLE_GLOW, GREEN_GLOW = "#4f8cff", "#a371f7", "#7ee787"
 LEVEL = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
 GREEN = ["#1b2030", "#0e4429", "#006d32", "#26a641", "#39d353"]
@@ -16,7 +16,6 @@ QUERY = """query($u:String!){user(login:$u){name bio avatarUrl(size:160)
   nodes{name description stargazerCount pushedAt languages(first:8,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
  contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{weekday contributionLevel}}}}}}"""
 
-# Edit these lists to change the Technical Stack box: (name, image link)
 STACK = [
     ('Programming Languages',
      [('Python', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/python/python-original.svg'), ('Java', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/java/java-original.svg'), ('C++', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/cplusplus/cplusplus-original.svg'), ('JavaScript', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/javascript/javascript-original.svg'), ('Bash', 'https://raw.githubusercontent.com/devicons/devicon/master/icons/bash/bash-original.svg')],
@@ -144,7 +143,7 @@ def jet(weeks):
           '<path d="M-5 14 L0 30 L5 14Z" fill="#ff9d45"><animate attributeName="opacity" values="1;.3;1" dur=".25s" repeatCount="indefinite"/></path>'
           '<path d="M0 -20 L7 -2 L22 12 L22 17 L6 12 L5 16 L-5 16 L-6 12 L-22 17 L-22 12 L-7 -2Z" fill="#58a6ff"/>'
           '<circle cy="-3" r="3.5" fill="#e6f3ff"/></g>')
-    # no box here; empty days are see-through so it suits light and dark themes
+
     b = b.replace(f'fill="{GREEN[0]}"', 'fill="#8b95a9" fill-opacity=".18"')
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="240" viewBox="0 0 {W} 240">{b}</svg>'
 
