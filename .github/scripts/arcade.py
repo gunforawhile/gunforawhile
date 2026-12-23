@@ -12,8 +12,8 @@ LEVEL = {"NONE": 0, "FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE":
 GREEN = ["#1b2030", "#0e4429", "#006d32", "#26a641", "#39d353"]
 BLUE = ["#1b2030", "#1d3557", "#2b5b8a", "#3f83c4", "#67b0ff"]
 QUERY = """query($u:String!){user(login:$u){name bio avatarUrl(size:160)
- repositories(first:50,ownerAffiliations:OWNER,privacy:PUBLIC,isFork:false,orderBy:{field:PUSHED_AT,direction:DESC}){
-  nodes{name description stargazerCount pushedAt languages(first:8,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
+ repositories(first:50,ownerAffiliations:OWNER,privacy:PUBLIC,isFork:false,orderBy:{field:PUSHED_AT,direction:DESC}){totalCount
+ nodes{name description stargazerCount pushedAt languages(first:8,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
  contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{weekday contributionLevel}}}}}}"""
 
 STACK = [
@@ -105,8 +105,8 @@ def header(u, repos):
         b += f'<rect x="{x}" y="162" width="{width}" height="28" rx="14" fill="#111a2b" stroke="{(BLUE_GLOW, PURPLE_GLOW, GREEN_GLOW)[colour % 3]}"/>'
         b += text(x + width / 2, 181, name, 13, "#e6edf3", 'text-anchor="middle" font-weight="600"')
         x, colour = x + width + 12, colour + 1
-    b += text(750, 100, str(sum(r["stargazerCount"] for r in repos)), 30, "#58a6ff", 'text-anchor="middle" font-weight="800"')
-    b += text(750, 122, "TOTAL STARS", 11, "#8b95a9", 'text-anchor="middle" letter-spacing="2"')
+    b += text(750, 100, str(u["repositories"]["totalCount"]), 30, "#58a6ff", 'text-anchor="middle" font-weight="800"')
+    b += text(750, 122, "REPOSITORIES", 11, "#8b95a9", 'text-anchor="middle" letter-spacing="2"')
     return card(216, b)
 
 
